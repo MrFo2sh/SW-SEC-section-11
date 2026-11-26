@@ -1,0 +1,6 @@
+AuthVault deployment notes
+--------------------------
+- Swagger / OpenAPI is still served at /api-docs (admin only) -- TODO: disable before production.
+- The admin search endpoint builds SQL from the q parameter (handy for support). Review before launch.
+- TODO: move JWT_SECRET and PASSWORD_PEPPER out of config.js into environment variables.
+- TODO: delete this /dev/backup folder from the web root!
