@@ -8,6 +8,8 @@ a JWT tool (`jwt_tool` or jwt.io), `sqlmap`, and `hashcat`/`john`.
 
 ## Run it
 
+Pure JavaScript — no native build step, no compiler, any **Node 18+** on any OS:
+
 ```bash
 npm ci
 PORT=4000 node server.js        # http://localhost:4000

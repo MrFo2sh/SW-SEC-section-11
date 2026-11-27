@@ -15,7 +15,7 @@ const { JWT_SECRET } = require('./config');
 
 const SECURE = process.env.SECURE === '1';
 const PORT = Number(process.env.PORT) || 4000;
-const db = build();
+let db; // assigned asynchronously at startup (sql.js / WASM)
 const app = express();
 app.use(express.json());
 app.disable('x-powered-by');
@@ -156,44 +156,62 @@ app.get('/api/admin/search', requireAdmin, (req, res) => {
   }
 });
 
-// ---- landing (wired to the API) ------------------------------------------
-const LOGIN_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>AuthVault</title></head>
-<body>
-  <h1>AuthVault</h1>
-  <p>Secure credential storage for teams.</p>
-  <form id="login">
-    <input id="u" placeholder="username" autocomplete="username">
-    <input id="p" placeholder="password" type="password" autocomplete="current-password">
+// ---- landing (wired to the API, styled to match the house pixel UI) -------
+const STYLE = `
+  :root{--bg:#e8ecf4;--panel:#fff;--ink:#141c2b;--muted:#4b5a72;--accent:#1d4ed8;--accent-bg:#dde6fb;--border:#141c2b;--err:#b4231a;--ok:#15803d}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:20px/1.45 "VT323",ui-monospace,Consolas,monospace}
+  .brand{font:16px/1 "Press Start 2P",monospace;color:var(--accent);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+  .brand i{width:12px;height:12px;background:var(--accent);display:inline-block;box-shadow:inset -3px -3px 0 rgba(0,0,0,.25)}
+  .center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .panel{background:var(--panel);border:2px solid var(--border);box-shadow:5px 5px 0 var(--border);padding:24px;max-width:520px;width:100%}
+  .boot{color:var(--muted);font-size:16px;margin-bottom:16px}
+  h2{font:12px/1.5 "Press Start 2P",monospace;margin:0 0 6px}
+  .muted{color:var(--muted)}
+  label{display:block;font:9px/1 "Press Start 2P",monospace;color:var(--muted);text-transform:uppercase;margin:16px 0 6px}
+  input{width:100%;padding:10px 12px;font:20px "VT323",ui-monospace,monospace;border:2px solid var(--border);background:var(--bg);color:var(--ink)}
+  input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+  button{margin-top:20px;padding:12px 18px;font:10px/1 "Press Start 2P",monospace;text-transform:uppercase;border:2px solid var(--border);background:var(--accent);color:#fff;cursor:pointer;box-shadow:3px 3px 0 var(--border)}
+  button:hover{background:#1740b0}
+  button:active{transform:translate(1px,1px);box-shadow:2px 2px 0 var(--border)}
+  .note{margin-top:16px;font-size:18px;min-height:1.2em;white-space:pre-wrap;word-break:break-word}
+  .note.ok{color:var(--ok)} .note.err{color:var(--err)}
+`;
+const LOGIN_PAGE = `<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuthVault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>${STYLE}</style></head><body>
+<div class="center"><div class="panel">
+  <div class="boot">AUTHVAULT OS 1.4 — READY</div>
+  <div class="brand" style="margin-bottom:18px"><i></i> AuthVault</div>
+  <h2>Sign in</h2>
+  <p class="muted" style="font-size:17px;margin:0">Secure credential storage for teams.</p>
+  <form id="login" autocomplete="off">
+    <label>Username</label><input id="u" name="username" autofocus required>
+    <label>Password</label><input id="p" name="password" type="password" required>
     <button type="submit">Sign in</button>
+    <div class="note" id="out"></div>
   </form>
-  <pre id="out"></pre>
-  <script>
-    document.getElementById('login').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const out = document.getElementById('out');
-      out.textContent = 'signing in...';
-      try {
-        const r = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }),
-        });
-        const data = await r.json();
-        if (r.ok) {
-          localStorage.setItem('token', data.token);
-          out.textContent = 'Signed in as ' + data.role + '.' + (data.flag ? ' ' + data.flag : '');
-        } else {
-          out.textContent = 'Error ' + r.status + ': ' + (data.error || 'login failed');
-        }
-      } catch (err) { out.textContent = 'Request failed: ' + err.message; }
-    });
-  </script>
+</div></div>
+<script>
+  var f=document.getElementById('login'),out=document.getElementById('out');
+  f.addEventListener('submit',function(ev){ev.preventDefault();out.className='note';out.textContent='signing in...';
+    fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('u').value.trim(),password:document.getElementById('p').value})})
+    .then(function(r){return r.json().then(function(j){return {ok:r.ok,status:r.status,j:j};});})
+    .then(function(x){if(x.ok&&x.j.token){localStorage.setItem('av_token',x.j.token);out.className='note ok';out.textContent='Signed in as '+x.j.role+'.'+(x.j.flag?'\\n'+x.j.flag:'');return;}out.className='note err';out.textContent='Error '+x.status+': '+((x.j&&x.j.error)||'login failed');})
+    .catch(function(err){out.className='note err';out.textContent='Request failed: '+err.message;});});
+</script>
 </body></html>`;
 app.get('/', (req, res) => res.type('html').send(LOGIN_PAGE));
 
 app.use((req, res) => res.status(404).type('text/plain').send('Not Found'));
 
-app.listen(PORT, () => {
-  console.log(`AuthVault listening on http://127.0.0.1:${PORT}  (SECURE=${SECURE ? '1' : ''})`);
-  console.log('Flags: 5 (F1 dir-listing, F2 jwt-forge, F3 swagger, F4 sqli, F5 md5-crack)');
-});
+(async () => {
+  db = await build();
+  app.listen(PORT, () => {
+    console.log(`AuthVault listening on http://127.0.0.1:${PORT}  (SECURE=${SECURE ? '1' : ''})`);
+    console.log('Flags: 5 (F1 dir-listing, F2 jwt-forge, F3 swagger, F4 sqli, F5 md5-crack)');
+  });
+})().catch((e) => { console.error('startup failed:', e); process.exit(1); });

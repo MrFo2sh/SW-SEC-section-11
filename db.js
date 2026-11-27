@@ -1,9 +1,11 @@
 'use strict';
-// In-memory SQLite for the AuthVault lab. Passwords are stored as md5(PEPPER + password) in the
-// vulnerable build (A02: fast, unsalted-speed hash + a pepper that lives in config.js). In SECURE
-// mode they are stored with scrypt (slow) and the admin search is parameterised.
-const Database = require('better-sqlite3');
+// In-memory SQLite for the AuthVault lab, via sql.js (SQLite compiled to WebAssembly).
+// Pure JS/WASM: no native build, no prebuilt binaries — installs and runs on any Node/OS.
+// It is real SQLite, so the admin-search SQL injection behaves identically for sqlmap.
+// Passwords are md5(PEPPER + password) in the vulnerable build (A02); scrypt in SECURE mode.
 const crypto = require('node:crypto');
+const path = require('node:path');
+const initSqlJs = require('sql.js');
 const { PASSWORD_PEPPER } = require('./config');
 
 const SECURE = process.env.SECURE === '1';
@@ -25,8 +27,32 @@ function verifyPassword(stored, pw) {
   return stored === vulnHash(pw);
 }
 
-function build() {
-  const db = new Database(':memory:');
+// thin wrapper giving sql.js a better-sqlite3-style prepare().get()/.all()/.run() surface
+function wrap(raw) {
+  return {
+    exec: (sql) => raw.run(sql),
+    prepare: (sql) => ({
+      run: (...params) => raw.run(sql, params),
+      get: (...params) => {
+        const st = raw.prepare(sql);
+        try { st.bind(params); return st.step() ? st.getAsObject() : undefined; } finally { st.free(); }
+      },
+      all: (...params) => {
+        const st = raw.prepare(sql);
+        try {
+          if (params.length) st.bind(params);
+          const rows = [];
+          while (st.step()) rows.push(st.getAsObject());
+          return rows;
+        } finally { st.free(); }
+      },
+    }),
+  };
+}
+
+async function build() {
+  const SQL = await initSqlJs({ locateFile: (f) => path.join(path.dirname(require.resolve('sql.js')), f) });
+  const db = wrap(new SQL.Database());
   db.exec(`
     CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT UNIQUE, display_name TEXT, role TEXT, password_md5 TEXT);
     CREATE TABLE secrets (id INTEGER PRIMARY KEY, label TEXT, value TEXT);
