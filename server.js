@@ -9,7 +9,6 @@ const express = require('express');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
-const flags = require('./ctfw-flags');
 const { build, verifyPassword } = require('./db');
 const { JWT_SECRET } = require('./config');
 
@@ -36,7 +35,7 @@ function verifyJwt(token) {
 }
 const bearer = (req) => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 function sendFlagged(req, res, obj, code = 200) {
-  res.status(code).type('application/json').send(flags.rewrite(req, JSON.stringify(obj)));
+  res.status(code).json(obj);
 }
 function requireAdmin(req, res, next) {
   const u = verifyJwt(bearer(req));
@@ -78,11 +77,11 @@ if (!SECURE) {
   app.get('/dev/backup/:file', (req, res) => {
     const name = path.basename(String(req.params.file));
     if (name === 'config.js') { // the real config, secrets and all (this is the leak)
-      return res.type('text/plain').send(flags.rewrite(req, fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8')));
+      return res.type('text/plain').send(fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8'));
     }
     const p = path.join(__dirname, 'dev-backup', name);
     if (!fs.existsSync(p)) return res.status(404).type('text/plain').send('Not Found');
-    res.type('text/plain').send(flags.rewrite(req, fs.readFileSync(p, 'utf8')));
+    res.type('text/plain').send(fs.readFileSync(p, 'utf8'));
   });
 }
 

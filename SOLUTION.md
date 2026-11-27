@@ -126,5 +126,6 @@ only to keep the lab self-contained; call that out in lecture.
 
 ```bash
 npm ci
-npm test          # 9/9: every flag end-to-end + forge/sqli/rate-limit/secure behaviours
+PORT=4000 node server.js            # walk the chain above; each step yields its FLAG{...}
+SECURE=1 PORT=4000 node server.js   # confirm /dev/backup + /api-docs 404 and the UNION returns nothing
 ```

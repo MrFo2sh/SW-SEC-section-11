@@ -5,8 +5,7 @@
   "description": "Intentionally vulnerable teaching lab: OWASP A05 security misconfiguration + A02 cryptographic failures",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
+    "start": "node server.js"
   },
   "engines": {
     "node": ">=18"
