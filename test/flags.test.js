@@ -111,6 +111,21 @@ test('a token forged with the WRONG secret is rejected', async () => {
   assert.strictEqual(r.status, 401);
 });
 
+test('the landing page is wired to the login API', async () => {
+  const r = await call('GET', '/');
+  assert.ok(r.text.includes('<form id="login"'), 'has a login form');
+  assert.ok(r.text.includes("fetch('/api/login'"), 'form posts to /api/login');
+});
+
+test('the backup folder is a direct wordlist entry (single-level fuzz, no recursion)', async () => {
+  const fs = require('node:fs'); const p = require('node:path');
+  const list = fs.readFileSync(p.join(__dirname, '..', 'wordlists', 'dir-list.txt'), 'utf8').split(/\r?\n/);
+  assert.ok(list.includes('dev/backup'), 'dir-list.txt contains dev/backup');
+  const r = await call('GET', '/dev/backup'); // exactly what `ffuf -w dir-list.txt -u host/FUZZ` requests
+  assert.strictEqual(r.status, 200);
+  assert.ok(r.text.includes('Index of /dev/backup'));
+});
+
 test('brute force is a dead end: no wordlist pair logs in, and the login rate-limits', async () => {
   const pws = ['123456', 'password', 'qwerty', 'letmein', 'admin123', 'welcome', 'dragon', 'monkey', 'trustno1', 'abc123'];
   let sawLock = false;

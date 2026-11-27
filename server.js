@@ -156,11 +156,40 @@ app.get('/api/admin/search', requireAdmin, (req, res) => {
   }
 });
 
-// ---- landing -------------------------------------------------------------
-app.get('/', (req, res) => res.type('html').send(
-  '<!DOCTYPE html><html><head><title>AuthVault</title></head><body><h1>AuthVault</h1>' +
-  '<p>Secure credential storage for teams.</p><form><input placeholder="username"><input placeholder="password" type="password">' +
-  '<button>Sign in</button></form></body></html>'));
+// ---- landing (wired to the API) ------------------------------------------
+const LOGIN_PAGE = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>AuthVault</title></head>
+<body>
+  <h1>AuthVault</h1>
+  <p>Secure credential storage for teams.</p>
+  <form id="login">
+    <input id="u" placeholder="username" autocomplete="username">
+    <input id="p" placeholder="password" type="password" autocomplete="current-password">
+    <button type="submit">Sign in</button>
+  </form>
+  <pre id="out"></pre>
+  <script>
+    document.getElementById('login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const out = document.getElementById('out');
+      out.textContent = 'signing in...';
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }),
+        });
+        const data = await r.json();
+        if (r.ok) {
+          localStorage.setItem('token', data.token);
+          out.textContent = 'Signed in as ' + data.role + '.' + (data.flag ? ' ' + data.flag : '');
+        } else {
+          out.textContent = 'Error ' + r.status + ': ' + (data.error || 'login failed');
+        }
+      } catch (err) { out.textContent = 'Request failed: ' + err.message; }
+    });
+  </script>
+</body></html>`;
+app.get('/', (req, res) => res.type('html').send(LOGIN_PAGE));
 
 app.use((req, res) => res.status(404).type('text/plain').send('Not Found'));
 

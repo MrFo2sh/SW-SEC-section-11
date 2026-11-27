@@ -11,6 +11,7 @@ const OUT = path.resolve(__dirname, '..', 'wordlists');
 const VICTIM_PASSWORD = 'sunshine'; // must never appear in passwords.txt
 
 const dirBase = [
+  'dev/backup', // the backup folder, as a direct path so a single-level fuzz finds it (no recursion)
   'dev', 'backup', 'swagger', 'api-docs', 'api', 'admin', 'administrator', 'login', 'logout',
   'dashboard', 'panel', 'config', 'conf', 'settings', 'setup', 'install', 'assets', 'static',
   'public', 'private', 'internal', 'secret', 'secrets', 'data', 'db', 'database', 'sql', 'dump',
@@ -97,7 +98,7 @@ const usernames = build(userBase, userPads, 200);
 const passwords = build(passBase, passPads, 200, [VICTIM_PASSWORD]);
 
 if (passwords.includes(VICTIM_PASSWORD)) throw new Error('victim password leaked into passwords.txt');
-for (const need of ['dev', 'backup']) if (!dirList.includes(need)) throw new Error('dir-list missing ' + need);
+for (const need of ['dev', 'backup', 'dev/backup']) if (!dirList.includes(need)) throw new Error('dir-list missing ' + need);
 
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'dir-list.txt'), dirList.join('\n') + '\n');
