@@ -73,8 +73,12 @@ function autoIndex() {
 <body><h1>Index of /dev/backup</h1><hr><pre>\n${rows.join('\n')}\n</pre><hr></body></html>`;
 }
 if (!SECURE) {
-  app.get(['/dev/backup', '/dev/backup/'], (req, res) => res.type('html').send(autoIndex()));
-  app.get('/dev/backup/:file', (req, res) => {
+  // strict router so /dev/backup and /dev/backup/ are distinct (no redirect loop)
+  const backup = express.Router({ strict: true });
+  // redirect the no-slash form so relative links resolve under /dev/backup/ (as a real autoindex does)
+  backup.get('/dev/backup', (req, res) => res.redirect(301, '/dev/backup/'));
+  backup.get('/dev/backup/', (req, res) => res.type('html').send(autoIndex()));
+  backup.get('/dev/backup/:file', (req, res) => {
     const name = path.basename(String(req.params.file));
     if (name === 'config.js') { // the real config, secrets and all (this is the leak)
       return res.type('text/plain').send(fs.readFileSync(path.join(__dirname, 'config.js'), 'utf8'));
@@ -83,6 +87,7 @@ if (!SECURE) {
     if (!fs.existsSync(p)) return res.status(404).type('text/plain').send('Not Found');
     res.type('text/plain').send(fs.readFileSync(p, 'utf8'));
   });
+  app.use(backup);
 }
 
 // ---- auth ----------------------------------------------------------------
