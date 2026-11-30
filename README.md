@@ -1,5 +1,10 @@
 # AuthVault
 
+### TA solution
+```url
+https://gist.github.com/MrFo2sh/981351c00ebe62f5d28ec7f6b9d8af68
+```
+
 A small team **credential-storage** web app. Your task: assess it.
 
 This is an intentionally vulnerable lab for the weekly section on **A05 Security Misconfiguration**
